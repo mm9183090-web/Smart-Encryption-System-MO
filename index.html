@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Defensively patch fetch assignment if it's read-only
+      (function() {
+        try {
+          const original = window.fetch;
+          Object.defineProperty(window, 'fetch', {
+            get: () => original,
+            set: (v) => { console.warn('Something tried to overwrite fetch'); },
+            configurable: true
+          });
+        } catch (e) {}
+      })();
+    </script>
+    <title>Smart Encryption System</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

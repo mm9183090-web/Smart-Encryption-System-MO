@@ -1,0 +1,75 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --neon: #00f2ff;
+  --bg: #020617;
+  --glass: rgba(15, 23, 42, 0.6);
+  --border: rgba(0, 242, 255, 0.15);
+  --cyber-red: #ff3e3e;
+  --cyber-green: #22c55e;
+}
+
+@layer base {
+  body {
+    @apply bg-[var(--bg)] text-[#f8fafc] antialiased font-sans;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply bg-[var(--glass)] backdrop-blur-md border border-[var(--border)] rounded-lg relative overflow-hidden;
+  }
+  
+  .cyber-button {
+    @apply bg-[var(--neon)] text-[#020617] px-6 py-2 rounded text-xs font-bold transition-all
+           hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cyber-button-outline {
+    @apply bg-slate-800 text-white px-6 py-2 rounded text-xs font-bold transition-all
+           hover:bg-slate-700 active:scale-95;
+  }
+
+  .cyber-input {
+    @apply w-full bg-[#0a0f1d] border border-slate-800 rounded-lg px-4 py-2 
+           focus:outline-none focus:border-[var(--neon)] focus:ring-0
+           transition-all duration-200 text-sm text-slate-300;
+  }
+
+  .nav-item {
+    @apply px-6 py-3 flex items-center gap-3 text-[#94a3b8] transition-all cursor-pointer border-l-[3px] border-transparent;
+  }
+
+  .nav-item-active {
+    @apply bg-[rgba(0,242,255,0.05)] text-[var(--neon)] border-l-[var(--neon)];
+  }
+
+  .metric-label {
+    @apply text-[11px] uppercase tracking-widest text-[#64748b];
+  }
+
+  .metric-value {
+    @apply text-2xl font-bold text-[var(--neon)];
+  }
+
+  .status-dot {
+    @apply w-2 h-2 rounded-full inline-block;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  .neon-text {
+    @apply text-[var(--neon)] font-bold tracking-tight;
+  }
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
