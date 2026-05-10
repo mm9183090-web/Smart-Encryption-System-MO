@@ -1,10 +1,10 @@
+import "dotenv/config";
 import express from "express";
 import { createServer as createViteServer } from "vite";
 import path from "path";
 import multer from "multer";
 import fs from "fs";
 import { execFile } from "child_process";
-import { GoogleGenerativeAI } from "@google/generative-ai";
 
 const app = express();
 const PORT = 3000;
@@ -30,64 +30,80 @@ function scanWithClamAV(filePath: string): Promise<any> {
       return resolve(null);
     }
 
-    execFile(CLAMSCAN_PATH, [filePath], { timeout: 120000 }, (error, stdout, stderr) => {
-      const output = `${stdout}\n${stderr}`;
+    execFile(
+      CLAMSCAN_PATH,
+      [filePath],
+      { timeout: 120000 },
+      (error, stdout, stderr) => {
 
-      console.log("ClamAV Output:", output);
+        const output = `${stdout}\n${stderr}`;
 
-      if (output.includes("FOUND")) {
+        console.log("ClamAV Output:", output);
+
+        if (output.includes("FOUND")) {
+          return resolve({
+            status: "malicious",
+            score: 95,
+            summary: ["ClamAV detected malware signature"],
+
+            details: {
+              fileSize: fs.statSync(filePath).size,
+              engine: "ClamAV Antivirus Engine",
+              scanType: "Real Antivirus Scan",
+              sandbox: "MALICIOUS",
+              raw: output,
+              clamavPath: CLAMSCAN_PATH,
+            },
+          });
+        }
+
+        if (output.includes("OK")) {
+          return resolve({
+            status: "safe",
+            score: 0,
+            summary: ["No malware detected by ClamAV"],
+
+            details: {
+              fileSize: fs.statSync(filePath).size,
+              engine: "ClamAV Antivirus Engine",
+              scanType: "Real Antivirus Scan",
+              sandbox: "SAFE",
+              raw: output,
+              clamavPath: CLAMSCAN_PATH,
+            },
+          });
+        }
+
         return resolve({
-          status: "malicious",
-          score: 95,
-          summary: ["ClamAV detected malware signature"],
+          status: "suspicious",
+          score: 50,
+          summary: ["ClamAV scan completed with unknown result"],
+
           details: {
             fileSize: fs.statSync(filePath).size,
             engine: "ClamAV Antivirus Engine",
             scanType: "Real Antivirus Scan",
-            sandbox: "MALICIOUS",
+            sandbox: "SUSPICIOUS",
             raw: output,
             clamavPath: CLAMSCAN_PATH,
           },
         });
       }
-
-      if (output.includes("OK")) {
-        return resolve({
-          status: "safe",
-          score: 0,
-          summary: ["No malware detected by ClamAV"],
-          details: {
-            fileSize: fs.statSync(filePath).size,
-            engine: "ClamAV Antivirus Engine",
-            scanType: "Real Antivirus Scan",
-            sandbox: "SAFE",
-            raw: output,
-            clamavPath: CLAMSCAN_PATH,
-          },
-        });
-      }
-
-      return resolve({
-        status: "suspicious",
-        score: 50,
-        summary: ["ClamAV scan completed with unknown result"],
-        details: {
-          fileSize: fs.statSync(filePath).size,
-          engine: "ClamAV Antivirus Engine",
-          scanType: "Real Antivirus Scan",
-          sandbox: "SUSPICIOUS",
-          raw: output,
-          clamavPath: CLAMSCAN_PATH,
-        },
-      });
-    });
+    );
   });
 }
 
-async function performDeepScan(filePath: string, originalName: string) {
+async function performDeepScan(
+  filePath: string,
+  originalName: string
+) {
+
   const buffer = fs.readFileSync(filePath);
+
   const fileSize = fs.statSync(filePath).size;
+
   const findings: string[] = [];
+
   let threatProbability = 0;
 
   const suspiciousStrings = [
@@ -119,7 +135,9 @@ async function performDeepScan(filePath: string, originalName: string) {
     }
   });
 
-  if (matches > 0) threatProbability += matches * 15;
+  if (matches > 0) {
+    threatProbability += matches * 15;
+  }
 
   const byteCounts = new Array(256).fill(0);
 
@@ -131,11 +149,17 @@ async function performDeepScan(filePath: string, originalName: string) {
 
   for (let i = 0; i < 256; i++) {
     const p = byteCounts[i] / buffer.length;
-    if (p > 0) entropy -= p * Math.log2(p);
+
+    if (p > 0) {
+      entropy -= p * Math.log2(p);
+    }
   }
 
   if (entropy > 7.5) {
-    findings.push("High entropy detected: Potential obfuscation or packed payload");
+    findings.push(
+      "High entropy detected: Potential obfuscation or packed payload"
+    );
+
     threatProbability += 30;
   }
 
@@ -149,26 +173,36 @@ async function performDeepScan(filePath: string, originalName: string) {
   };
 
   const header = buffer.slice(0, 4).toString("hex");
+
   const suspectedExt = ext.replace(".", "");
 
   if (magicBytes[suspectedExt]) {
-    const expectedHeader = magicBytes[suspectedExt].join("");
+
+    const expectedHeader =
+      magicBytes[suspectedExt].join("");
 
     if (!header.startsWith(expectedHeader)) {
-      findings.push(`Mismatched signatures: Internal format does not match ${ext} extension`);
+
+      findings.push(
+        `Mismatched signatures: Internal format does not match ${ext} extension`
+      );
+
       threatProbability += 40;
     }
   }
 
   if (ext === ".exe" || ext === ".dll") {
-    findings.push("Executable context: Elevated baseline risk");
+
+    findings.push(
+      "Executable context: Elevated baseline risk"
+    );
+
     threatProbability += 10;
   }
 
-  if (process.env.GEMINI_API_KEY) {
+  if (process.env.OPENROUTER_API_KEY) {
+
     try {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-      const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
 
       const analysisPrompt = `
 Analyze this file metadata/header for suspicious activity.
@@ -186,19 +220,67 @@ Respond only with JSON:
 }
 `;
 
-      const response = await model.generateContent(analysisPrompt);
-      const text = response.response.text().replace(/```json|```/g, "").trim();
-      const aiResult = JSON.parse(text);
+      const response = await fetch(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+
+          headers: {
+            "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+
+          body: JSON.stringify({
+            model: "openrouter/free",
+
+            messages: [
+              {
+                role: "user",
+                content: analysisPrompt,
+              },
+            ],
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      console.log(
+        "OpenRouter status:",
+        response.status
+      );
+
+      console.log(
+        "OpenRouter result:",
+        JSON.stringify(result, null, 2)
+      );
+
+      const aiText =
+        result.choices?.[0]?.message?.content || "{}";
+
+      const cleanText =
+        aiText.replace(/```json|```/g, "").trim();
+
+      const aiResult = JSON.parse(cleanText);
 
       if (aiResult.assessment === "malicious") {
-        threatProbability = Math.max(threatProbability, aiResult.probability || 80);
+
+        threatProbability = Math.max(
+          threatProbability,
+          aiResult.probability || 80
+        );
       }
 
       if (aiResult.ai_findings) {
         findings.push(...aiResult.ai_findings);
       }
+
     } catch (e) {
-      console.error("Neural scan error:", e);
+
+      console.error(
+        "OpenRouter scan error:",
+        e
+      );
     }
   }
 
@@ -210,13 +292,24 @@ Respond only with JSON:
       : "safe";
 
   return {
+
     status: finalStatus,
-    score: Math.min(threatProbability, 100),
-    summary: findings.length > 0 ? findings.slice(0, 5) : ["No suspicious indicators found"],
+
+    score: Math.min(
+      threatProbability,
+      100
+    ),
+
+    summary:
+      findings.length > 0
+        ? findings.slice(0, 5)
+        : ["No suspicious indicators found"],
+
     details: {
       fileSize,
       entropy: entropy.toFixed(2),
-      engine: "Heuristic Scanning Engine + Gemini Analysis",
+      engine:
+        "Heuristic Scanning Engine + OpenRouter AI Analysis",
       scanType: "Deep Static Analysis",
       sandbox: finalStatus.toUpperCase(),
     },
@@ -224,62 +317,183 @@ Respond only with JSON:
 }
 
 async function startServer() {
+
   app.use(express.json());
 
-  app.post("/api/scan", upload.single("file"), async (req, res) => {
-    if (!req.file) {
-      return res.status(400).json({ error: "No file provided" });
-    }
+  app.post("/api/chat", async (req, res) => {
 
     try {
-      console.log(`[Scan] Processing: ${req.file.originalname}`);
 
-      const clamResult = await scanWithClamAV(req.file.path);
+      const { message, history } = req.body;
 
-      let scanResult;
+      const response = await fetch(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
 
-      if (clamResult) {
-        scanResult = clamResult;
-      } else {
-        scanResult = await performDeepScan(req.file.path, req.file.originalname);
-      }
+          headers: {
+            "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+          },
 
-      if (fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
+          body: JSON.stringify({
 
-      res.json(scanResult);
+            model: "openrouter/free",
+
+            messages: [
+
+              {
+                role: "system",
+
+                content:
+                  "You are a helpful cybersecurity assistant. Answer clearly and safely."
+              },
+
+              ...(history || []).map((msg: any) => ({
+                role:
+                  msg.role === "model"
+                    ? "assistant"
+                    : "user",
+
+                content: msg.text
+              })),
+
+              {
+                role: "user",
+                content: message
+              }
+            ]
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      console.log(
+        "OpenRouter Chat Response:",
+        data
+      );
+
+      const reply =
+        data.choices?.[0]?.message?.content ||
+        "AI response unavailable.";
+
+      res.json({ reply });
+
     } catch (error) {
-      console.error("Scan error:", error);
 
-      if (req.file && fs.existsSync(req.file.path)) {
-        fs.unlinkSync(req.file.path);
-      }
+      console.error(
+        "OpenRouter Chat Error:",
+        error
+      );
 
-      res.status(500).json({ error: "Scan pipeline failure" });
+      res.status(500).json({
+        reply: "AI response unavailable."
+      });
     }
   });
 
+  app.post(
+    "/api/scan",
+    upload.single("file"),
+
+    async (req, res) => {
+
+      if (!req.file) {
+        return res
+          .status(400)
+          .json({
+            error: "No file provided"
+          });
+      }
+
+      try {
+
+        console.log(
+          `[Scan] Processing: ${req.file.originalname}`
+        );
+
+        const clamResult =
+          await scanWithClamAV(req.file.path);
+
+        let scanResult;
+
+        if (clamResult) {
+
+          scanResult = clamResult;
+
+        } else {
+
+          scanResult =
+            await performDeepScan(
+              req.file.path,
+              req.file.originalname
+            );
+        }
+
+        if (fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+
+        res.json(scanResult);
+
+      } catch (error) {
+
+        console.error(
+          "Scan error:",
+          error
+        );
+
+        if (
+          req.file &&
+          fs.existsSync(req.file.path)
+        ) {
+          fs.unlinkSync(req.file.path);
+        }
+
+        res.status(500).json({
+          error: "Scan pipeline failure"
+        });
+      }
+    }
+  );
+
   if (process.env.NODE_ENV !== "production") {
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true
+      },
+
       appType: "spa",
     });
 
     app.use(vite.middlewares);
+
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+
+    const distPath =
+      path.join(process.cwd(), "dist");
 
     app.use(express.static(distPath));
 
     app.get("*", (req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      res.sendFile(
+        path.join(distPath, "index.html")
+      );
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-  });
+  app.listen(
+    PORT,
+    "0.0.0.0",
+
+    () => {
+      console.log(
+        `Server running on http://localhost:${PORT}`
+      );
+    }
+  );
 }
 
 startServer();
