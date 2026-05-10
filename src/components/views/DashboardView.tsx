@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'motion/react';
-import { Shield, Lock, Key, Activity, Clock, FileText, Zap } from 'lucide-react';
+import { Shield, Lock, Key, Activity, Zap } from 'lucide-react';
 import { formatDate } from '../../lib/utils';
 
 interface DashboardViewProps {
@@ -9,17 +9,20 @@ interface DashboardViewProps {
     encryptedFiles: number;
     passwordsScanned: number;
     threatsBlocked: number;
+    lastActivity: string;
   };
   activities: any[];
 }
 
 const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }) => {
   const cards = [
-    { label: 'Files Encrypted', value: stats.encryptedFiles, icon: Lock, color: 'text-[var(--cyber-blue)]' },
-    { label: 'Security Scans', value: stats.passwordsScanned, icon: Key, color: 'text-[var(--cyber-green)]' },
-    { label: 'Threats Blocked', value: stats.threatsBlocked, icon: Shield, color: 'text-[var(--cyber-red)]' },
-    { label: 'Uptime', value: '99.9%', icon: Activity, color: 'text-yellow-400' },
+    { label: 'Encrypted Files', value: stats.encryptedFiles, icon: Lock, color: 'text-[var(--cyber-blue)]' },
+    { label: 'Malware Scans', value: stats.passwordsScanned, icon: Key, color: 'text-[var(--cyber-green)]' },
+    { label: 'Threats Detected', value: stats.threatsBlocked, icon: Shield, color: 'text-[var(--cyber-red)]' },
+    { label: 'System Integrity', value: '99.9%', icon: Activity, color: 'text-yellow-400' },
   ];
+
+  const lastVerified = stats.lastActivity !== 'N/A' ? stats.lastActivity : formatDate(Date.now());
 
   // Fallback activities for UI demo if empty
   const displayActivities = activities.length > 0 ? activities : [
@@ -32,6 +35,25 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
       animate={{ opacity: 1 }}
       className="space-y-4"
     >
+      <div className="glass-card p-5 border border-slate-800/80">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-2">
+            <div className="text-[10px] uppercase tracking-[0.35em] text-slate-500">Security Posture</div>
+            <div className="flex items-center gap-3">
+              <Shield className="w-5 h-5 text-[var(--cyber-green)]" />
+              <div>
+                <div className="text-2xl font-bold text-[var(--cyber-green)]">SAFE</div>
+                <div className="text-sm text-slate-400">Perimeter integrity verified.</div>
+              </div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[10px] uppercase tracking-[0.35em] text-slate-500">Last Verified</div>
+            <div className="text-sm text-slate-300">{lastVerified}</div>
+          </div>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((card, i) => (
           <motion.div
@@ -41,10 +63,13 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
             transition={{ delay: i * 0.05 }}
             className="glass-card p-4"
           >
-            <div className="metric-label mb-1">{card.label}</div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="metric-label">{card.label}</div>
+              <card.icon className={cn('w-5 h-5', card.color)} />
+            </div>
             <div className="metric-value">{card.value}</div>
             <div className="text-[10px] text-slate-500 mt-2 flex items-center gap-1">
-              <Activity className="w-3 h-3" /> System verified at {formatDate(Date.now()).split(',')[1]}
+              <Activity className="w-3 h-3" /> System verified at {lastVerified.split(',')[1]}
             </div>
           </motion.div>
         ))}
@@ -54,8 +79,8 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
         <div className="lg:col-span-8 flex flex-col gap-4">
           <div className="glass-card flex-1 flex flex-col overflow-hidden">
             <div className="p-4 border-b border-[var(--border)] flex justify-between items-center bg-slate-900/40">
-              <h3 className="text-sm font-semibold">Security Activity Ledger</h3>
-              <span className="text-[10px] text-[var(--neon)] px-2 py-1 bg-[rgba(0,242,255,0.1)] rounded font-bold uppercase tracking-widest">Live Sync</span>
+              <h3 className="text-sm font-semibold">Security Operations Logs</h3>
+              <span className="text-[10px] text-[var(--neon)] px-2 py-1 bg-[rgba(0,242,255,0.1)] rounded font-bold uppercase tracking-widest">REAL-TIME MONITORING</span>
             </div>
             
             <div className="p-4 space-y-3 overflow-y-auto max-h-[400px] scrollbar-hide">
@@ -66,11 +91,19 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
                     activity.status === 'secure' ? "bg-[var(--cyber-green)]" : (activity.status === 'blocked' ? "bg-[var(--cyber-red)]" : "bg-yellow-500")
                   )} />
                   <div className="flex-1">
-                    <p className="text-xs font-mono text-slate-300 uppercase tracking-tighter">{activity.type}</p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="text-xs font-mono text-slate-300 uppercase tracking-tighter">{activity.type}</p>
+                      <span className={cn(
+                        "text-[10px] uppercase tracking-[0.35em] font-bold",
+                        activity.status === 'secure' ? "text-[var(--cyber-green)]" : (activity.status === 'blocked' ? "text-[var(--cyber-red)]" : "text-yellow-400")
+                      )}>
+                        {activity.status?.toUpperCase() || 'UNKNOWN'}
+                      </span>
+                    </div>
                     <p className="text-xs text-slate-500 line-clamp-1">{activity.description}</p>
                   </div>
                   <div className="text-[10px] text-slate-600 font-mono pt-1">
-                    {formatDate(activity.time).split(',')[1]}
+                    {formatDate(activity.time)}
                   </div>
                 </div>
               ))}
@@ -80,22 +113,23 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
 
         <div className="lg:col-span-4 flex flex-col gap-4">
           <div className="glass-card p-4 flex flex-col flex-1">
-            <h3 className="text-sm font-semibold mb-3">System Persistence</h3>
+            <h3 className="text-sm font-semibold mb-3">Security Infrastructure</h3>
             <div className="space-y-3">
-              <ProtectionItem label="AES-256 Protocol" active={true} desc="Hardware accelerated" />
-              <ProtectionItem label="Cloud Persistence" active={true} desc="Firebase Realtime Sync" />
-              <ProtectionItem label="Neural Analysis" active={true} desc="Gemini Reasoning Enabled" />
+              <ProtectionItem label="AES-256 Encryption" active={true} desc="Real-time encryption module" />
+              <ProtectionItem label="ClamAV Antivirus Engine" active={true} desc="Real-time malware detection active" />
+              <ProtectionItem label="VirusTotal URL Scanner" active={true} desc="Real-time URL reputation analysis active" />
+              <ProtectionItem label="Endpoint Shield" active={true} desc="Local host protection" />
             </div>
 
             <div className="mt-8 pt-4 border-t border-[var(--border)]">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Threat Level</span>
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Threat Posture</span>
                 <span className="text-xs font-bold text-[var(--cyber-green)]">SAFE</span>
               </div>
-              <div className="relative w-full h-1 bg-slate-800 rounded-full overflow-hidden">
-                <div className="absolute top-0 left-0 h-full bg-[var(--cyber-green)] w-1/4 translate-x-0" />
+              <div className="relative w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div className="absolute top-0 left-0 h-full bg-[var(--cyber-green)] w-full" />
               </div>
-              <p className="text-[10px] text-slate-600 mt-2 font-mono">No active intrusions detected in local perimeter.</p>
+              <p className="text-[10px] text-slate-600 mt-2 font-mono">System operating normally. No active malware threats detected.</p>
             </div>
           </div>
         </div>

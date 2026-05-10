@@ -7,7 +7,7 @@ export type EncryptionOption = 'aes-rsa' | 'chacha-rsa' | 'multi-layer';
 export const ALGORITHM_NAMES: Record<EncryptionOption, string> = {
   'aes-rsa': 'Hybrid AES-256-GCM + RSA',
   'chacha-rsa': 'Hybrid ChaCha20-Poly1305 + RSA',
-  'multi-layer': 'Multi-Layer Encryption (AES/ChaCha + RSA + KDF + HMAC/Digital Signature)'
+  'multi-layer': 'AES-256 Secure Encryption'
 };
 
 export interface FileAnalysis {
@@ -49,7 +49,7 @@ export class EncryptionEngine {
     if (sensitivity === 'high') {
       return {
         option: 'multi-layer',
-        reason: 'Sensitive data detected. Applying Multi-Layer Encryption with KDF shielding and HMAC identity verification.',
+        reason: 'Sensitive data detected. Applying AES-256 Secure Encryption with KDF shielding and HMAC identity verification.',
         securityLevel: 'MAXIMUM'
       };
     }

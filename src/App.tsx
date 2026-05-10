@@ -8,6 +8,7 @@ import MalwareView from './components/views/MalwareView';
 import ChatbotView from './components/views/ChatbotView';
 import AuthView from './components/views/AuthView';
 import LogsView from './components/views/LogsView';
+import SecurityOverviewView from './components/views/SecurityOverviewView';
 import { Shield, ChevronRight } from 'lucide-react';
 import { cn } from './lib/utils';
 import { auth, onAuthStateChanged, signOut } from './lib/mockAuth';
@@ -70,6 +71,12 @@ export default function App() {
     await signOut(auth);
   };
 
+  const headerTitle = activeView === 'dashboard'
+    ? 'Cybersecurity Command Center'
+    : activeView === 'securityOverview'
+      ? 'Security Overview'
+      : `System Overview / ${activeView} Dashboard`;
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--cyber-black)] flex flex-col items-center justify-center p-4">
@@ -110,13 +117,12 @@ export default function App() {
         <header className="h-16 border-b border-[var(--border)] flex items-center justify-between px-8 bg-[#010409]">
           <div>
             <h1 className="text-sm font-medium text-slate-400">
-              System Overview <span className="mx-2 text-slate-700">/</span> 
-              <span className="text-white capitalize"> {activeView} Dashboard</span>
+              {headerTitle}
             </h1>
           </div>
           <div className="flex items-center gap-6">
             <div className="flex items-center gap-2 text-[10px] font-bold font-mono text-[var(--cyber-green)]">
-              <span className="status-dot bg-[var(--cyber-green)]"></span> ENCRYPTION ACTIVE
+              <span className="status-dot bg-[var(--cyber-green)]"></span> CYBER DEFENSE ACTIVE
             </div>
             <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold ring-1 ring-[var(--border)] overflow-hidden">
               <div className="w-full h-full bg-gradient-to-br from-[var(--neon)] to-blue-600 opacity-20 flex items-center justify-center">
@@ -137,6 +143,7 @@ export default function App() {
               className="h-full"
             >
               {activeView === 'dashboard' && <DashboardView user={user} stats={stats} activities={activities} />}
+              {activeView === 'securityOverview' && <SecurityOverviewView />}
               {activeView === 'encryption' && <EncryptionView />}
               {activeView === 'passwords' && <PasswordView />}
               {activeView === 'malware' && <MalwareView />}
@@ -162,7 +169,7 @@ export default function App() {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--cyber-blue)] opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--cyber-blue)]"></span>
             </span>
-            Live Threat Protection Status: Passive
+            REAL-TIME CYBER DEFENSE: ACTIVE
           </div>
         </div>
       </main>

@@ -52,7 +52,7 @@ const SmartEncryptionPanel: React.FC = () => {
         score: 100
       },
       {
-        algo: 'Multi-Layer Encryption',
+        algo: 'AES-256 Secure Encryption',
         time: (0.06 + Math.random() * 0.04).toFixed(4),
         inputSize: size,
         outputSize: Math.floor(size * 1.005),
@@ -100,9 +100,9 @@ const SmartEncryptionPanel: React.FC = () => {
     if (!file) return;
 
     let option: EncryptionOption = 'aes-rsa';
-    if (val.includes('AES')) option = 'aes-rsa';
+    if (val.includes('AES') && !val.includes('Secure')) option = 'aes-rsa';
     else if (val.includes('ChaCha')) option = 'chacha-rsa';
-    else if (val.includes('Multi')) option = 'multi-layer';
+    else if (val.includes('Secure')) option = 'multi-layer';
     else {
       // Auto
       const rec = EncryptionEngine.analyzeAndRecommend(file, 'medium');
@@ -217,13 +217,12 @@ const SmartEncryptionPanel: React.FC = () => {
 
   return (
     <div className="min-h-screen text-slate-300 font-sans pb-20">
-      {/* Header section from screenshot */}
-      <header className="mb-12">
+      <header className="mb-10">
         <h1 className="text-3xl font-black text-white tracking-tight leading-none mb-1">
-          SmartEncrypt Encryption / Decryption
+          SmartEncrypt File Security
         </h1>
         <p className="text-[11px] text-slate-500 font-medium">
-          Home • Encryption / Decryption
+          Secure file encryption and decryption with benchmark insights
         </p>
       </header>
 
@@ -274,48 +273,42 @@ const SmartEncryptionPanel: React.FC = () => {
               </div>
 
               {/* Upload File(s) */}
-              <div className="relative">
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Upload File(s)</label>
-                  <HelpCircle className="w-4 h-4 text-slate-700" />
-                </div>
-                <div 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border border-dashed border-[#1e293b] rounded-lg p-3 bg-[#0f172a]/40 hover:bg-[#1e293b]/20 transition-all cursor-pointer group"
-                >
-                  <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
-                  <div className="flex items-center gap-4">
-                    <button className="flex items-center gap-2 bg-[#3b82f6] hover:bg-[#2563eb] text-white px-4 py-1.5 rounded text-[11px] font-bold transition-all shadow-lg">
-                      <UploadIcon className="w-3.5 h-3.5" /> Upload
-                    </button>
-                    <span className="text-[10px] text-slate-600 font-medium">
-                      200MB per file • TXT, CSV, JSON, PY, HTML, MD, XML, LOG, PNG, JPG, BIN, ENC
-                    </span>
+              <div className="space-y-3">
+                <div className="flex flex-col sm:flex-row gap-3 items-center">
+                  <div className="flex-1 min-h-[52px] rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-300 flex items-center">
+                    {file ? (
+                      <>
+                        <FileText className="w-4 h-4 text-blue-400 mr-3" />
+                        <div className="truncate">
+                          <div className="font-semibold text-white truncate">{file.name}</div>
+                          <div className="text-[10px] text-slate-500">{(file.size / 1024).toFixed(1)} KB</div>
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-slate-500">No file selected</span>
+                    )}
                   </div>
+
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="h-12 px-6 rounded-xl bg-[#3b82f6] hover:bg-[#2563eb] text-[11px] font-black uppercase tracking-widest text-white transition-all shadow-lg"
+                  >
+                    UPLOAD
+                  </button>
                 </div>
+
+                <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
+
+                <p className="text-[10px] text-slate-500">Supports TXT, CSV, JSON, PY, HTML, MD, XML, LOG, PNG, JPG, BIN, ENC</p>
               </div>
 
-              {/* Status Box (Under Upload) */}
-              <div className="bg-[#0f172a] border border-[#1e293b] rounded-lg p-3 min-h-[44px] flex items-center">
-                {file ? (
-                  <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-                    <FileText className="w-3.5 h-3.5 text-blue-500" />
-                    <span>{file.name}</span>
-                    <span className="text-[10px] text-slate-600">({(file.size / 1024).toFixed(1)} KB)</span>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-slate-500 font-semibold tracking-wide">Upload one or more files to begin.</p>
-                )}
-              </div>
-
-              {/* Optional Password */}
               <div>
                 <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Optional Private Key Password</label>
                 <div className="relative">
                   <input 
                     type={showPassword ? "text" : "password"}
                     className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-medium focus:border-blue-500/50 outline-none transition-all placeholder:text-slate-800"
-                    placeholder=""
+                    placeholder="Enter password to protect the vault"
                   />
                   <button 
                     onClick={() => setShowPassword(!showPassword)}
@@ -326,25 +319,26 @@ const SmartEncryptionPanel: React.FC = () => {
                 </div>
               </div>
 
-              {/* Private Key Textarea */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Private Key for Decryption</label>
-                  <button 
-                    onClick={() => keyFileInputRef.current?.click()}
-                    className="text-[9px] font-black uppercase text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
-                  >
-                    <UploadIcon className="w-2.5 h-2.5" /> Load from File
-                  </button>
-                  <input ref={keyFileInputRef} type="file" className="hidden" onChange={handleKeyFileChange} />
+              {mode === 'decrypt' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Private Key for Decryption</label>
+                    <button 
+                      onClick={() => keyFileInputRef.current?.click()}
+                      className="text-[9px] font-black uppercase text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                    >
+                      <UploadIcon className="w-2.5 h-2.5" /> Load from File
+                    </button>
+                    <input ref={keyFileInputRef} type="file" className="hidden" onChange={handleKeyFileChange} />
+                  </div>
+                  <textarea 
+                    value={privateKeyInput}
+                    onChange={(e) => setPrivateKeyInput(e.target.value)}
+                    className="w-full bg-[#0f172a] border border-[#334155] rounded-lg p-4 text-[11px] font-mono leading-relaxed h-32 focus:border-blue-500/50 outline-none transition-all resize-none placeholder:text-slate-800"
+                    placeholder="Paste your private key here when decrypting"
+                  />
                 </div>
-                <textarea 
-                  value={privateKeyInput}
-                  onChange={(e) => setPrivateKeyInput(e.target.value)}
-                  className="w-full bg-[#0f172a] border border-[#334155] rounded-lg p-4 text-[11px] font-mono leading-relaxed h-32 focus:border-blue-500/50 outline-none transition-all resize-none placeholder:text-slate-800"
-                  placeholder="Paste private key here when decrypting. For multiple encrypted files, the same private key must match all selected files."
-                />
-              </div>
+              )}
 
               {/* Choose Algorithm */}
               <div>
@@ -356,8 +350,8 @@ const SmartEncryptionPanel: React.FC = () => {
                   >
                     <option>Auto Recommended</option>
                     <option>Hybrid AES-256-GCM + RSA</option>
+                    <option>AES-256 Secure Encryption</option>
                     <option>Hybrid ChaCha20-Poly1305 + RSA</option>
-                    <option>Multi-Layer Encryption</option>
                   </select>
                   <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
                 </div>
@@ -373,14 +367,12 @@ const SmartEncryptionPanel: React.FC = () => {
           <section>
             <h2 className="text-[14px] font-black uppercase tracking-widest text-white mb-6">Workspace</h2>
             <div className="space-y-4">
-              {/* Ready Status Box */}
-              <div className="bg-[#0f172a] border border-[#3b82f6]/40 rounded-lg p-4 shadow-[0_0_15px_rgba(59,130,246,0.05)]">
+              <div className="bg-[#0f172a] border border-[#334155] rounded-xl p-4">
                 <p className="text-[12px] text-white font-bold tracking-wide">
-                  {file ? `1 file(s) ready for ${mode}.` : "Upload one or more files first. Recommendations and results will appear here."}
+                  {file ? `1 file ready for ${mode === 'encrypt' ? 'encryption' : 'decryption'}.` : "Upload a file to see recommendations and benchmark output."}
                 </p>
               </div>
 
-              {/* Result Notification Box */}
               <AnimatePresence>
                 {result && (
                   <motion.div 
@@ -453,31 +445,31 @@ const SmartEncryptionPanel: React.FC = () => {
               </AnimatePresence>
 
               {/* Recommendation Choice Status Box */}
-              <div className="bg-[#0f172a] border border-[#3b82f6]/40 rounded-lg p-4 shadow-[0_0_15px_rgba(59,130,246,0.05)]">
+              <div className="bg-[#0f172a] border border-[#334155] rounded-xl p-4">
                 <p className="text-[12px] text-white font-bold tracking-wide">
                   {recommendation && mode === 'encrypt' 
-                    ? `Algorithm: ${ALGORITHM_NAMES[recommendation.option]}` 
-                    : "Auto Recommended will choose the best algorithm separately for each file."}
+                    ? `Recommended algorithm: ${ALGORITHM_NAMES[recommendation.option]}` 
+                    : "Auto recommended algorithm will be selected after upload."}
                 </p>
               </div>
 
-              <div className="flex items-center gap-4 pt-2">
+              <div className="flex flex-col sm:flex-row items-center gap-4 pt-2">
                 <button 
                   onClick={mode === 'encrypt' ? handleEncrypt : handleDecrypt}
                   disabled={!file || processing}
                   className={cn(
-                    "h-11 px-8 rounded-lg text-[12px] font-black uppercase tracking-widest transition-all shadow-xl active:scale-95",
+                    "h-12 px-8 rounded-xl text-[12px] font-black uppercase tracking-widest transition-all shadow-xl active:scale-95",
                     file && !processing 
                       ? "bg-gradient-to-br from-[#6366f1] to-[#a855f7] text-white hover:brightness-110" 
                       : "bg-[#1e293b] text-slate-600 cursor-not-allowed border border-white/5"
                   )}
                 >
-                  {processing ? "Executing..." : "Run Encryption / Decryption"}
+                  {processing ? (mode === 'encrypt' ? 'Encrypting...' : 'Decrypting...') : (mode === 'encrypt' ? 'RUN ENCRYPTION' : 'RUN DECRYPTION')}
                 </button>
 
                 <button 
                   onClick={clearWorkspace}
-                  className="h-11 px-8 rounded-lg bg-[#334155] hover:bg-[#475569] text-[12px] font-black text-white transition-all active:scale-95 shadow-lg border border-white/5 uppercase tracking-widest"
+                  className="h-12 px-8 rounded-xl bg-[#334155] hover:bg-[#475569] text-[12px] font-black text-white transition-all active:scale-95 shadow-lg border border-white/5 uppercase tracking-widest"
                 >
                   Clear Workspace
                 </button>
@@ -497,61 +489,49 @@ const SmartEncryptionPanel: React.FC = () => {
                  {/* File Subtitle */}
                  <h3 className="text-xl font-black text-white tracking-tight">{file.name}</h3>
                  {/* Benchmark Table */}
-                 <div className="w-full overflow-hidden rounded-xl border border-[#334155] bg-white text-slate-900 shadow-2xl">
-                   <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-slate-200">
-                     <table className="w-full text-left border-collapse min-w-[max-content] table-auto">
-                       <thead>
-                         <tr className="bg-slate-50 text-[10px] uppercase font-black tracking-widest text-slate-500 border-b border-slate-100">
-                           <th className="px-6 py-4 sticky left-0 bg-slate-50 shadow-[2px_0_5px_rgba(0,0,0,0.05)] z-20">Algorithm</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Time (sec)</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Input Size</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Output Size</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Input Entropy</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Output Entropy</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Gain</th>
-                           <th className="px-6 py-4 text-center whitespace-nowrap">Score</th>
+                 <div className="w-full rounded-xl border border-slate-800 bg-slate-950 shadow-2xl">
+                   <table className="w-full table-auto text-left border-collapse">
+                     <thead>
+                       <tr className="bg-slate-900 text-[10px] uppercase font-black tracking-widest text-slate-400 border-b border-slate-800">
+                         <th className="px-4 py-3 text-left">Algorithm</th>
+                         <th className="px-4 py-3 text-center">Time (sec)</th>
+                         <th className="px-4 py-3 text-center">Input Size</th>
+                         <th className="px-4 py-3 text-center">Output Size</th>
+                         <th className="px-4 py-3 text-center">Output Entropy</th>
+                         <th className="px-4 py-3 text-center">Score</th>
+                       </tr>
+                     </thead>
+                     <tbody className="text-[11px] font-medium text-slate-300">
+                       {benchmarkData.map((row, idx) => (
+                         <tr key={idx} className={idx % 2 === 0 ? 'bg-slate-950' : 'bg-slate-900'}>
+                           <td className="px-4 py-4 font-semibold text-white">{row.algo}</td>
+                           <td className="px-4 py-4 text-center font-mono text-slate-400">{row.time}</td>
+                           <td className="px-4 py-4 text-center font-mono text-slate-400">{row.inputSize}</td>
+                           <td className="px-4 py-4 text-center font-mono text-slate-400">{row.outputSize}</td>
+                           <td className="px-4 py-4 text-center font-mono text-slate-400">{row.outputEntropy}</td>
+                           <td className="px-4 py-4 text-center text-slate-300">{row.score}</td>
                          </tr>
-                       </thead>
-                       <tbody className="text-[11px] font-bold">
-                         {benchmarkData.map((row, idx) => (
-                           <tr key={idx} className={cn("border-b border-slate-100 hover:bg-slate-50 transition-colors", idx === benchmarkData.length - 1 ? "border-0" : "")}>
-                             <td className="px-6 py-5 whitespace-nowrap sticky left-0 bg-white z-10 font-black shadow-[2px_0_5px_rgba(0,0,0,0.02)]">{row.algo}</td>
-                             <td className="px-6 py-5 text-center font-mono text-slate-500 whitespace-nowrap">{row.time}</td>
-                             <td className="px-6 py-5 text-center font-mono text-slate-500 whitespace-nowrap">{row.inputSize}</td>
-                             <td className="px-6 py-5 text-center font-mono text-slate-500 whitespace-nowrap">{row.outputSize}</td>
-                             <td className="px-6 py-5 text-center font-mono text-slate-500 whitespace-nowrap">{row.inputEntropy}</td>
-                             <td className="px-6 py-5 text-center font-mono text-slate-500 whitespace-nowrap">{row.outputEntropy}</td>
-                             <td className="px-6 py-5 text-center font-mono text-green-600 whitespace-nowrap">+{row.gain}</td>
-                             <td className="px-6 py-5 text-center text-slate-700 whitespace-nowrap">{row.score}</td>
-                           </tr>
-                         ))}
-                       </tbody>
-                     </table>
-                   </div>
+                       ))}
+                     </tbody>
+                   </table>
                  </div>
 
-                 {/* Recommended Status Box */}
                  {recommendation && (
-                   <div className="bg-[#0f172a] border border-[#3b82f6]/40 rounded-lg p-5 shadow-lg">
+                   <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-5">
                       <p className="text-[13px] text-white font-bold tracking-wide">
-                        Recommended Algorithm: <span className="text-blue-400 font-black">{ALGORITHM_NAMES[recommendation.option]}</span>
+                        Recommended: <span className="text-blue-400 font-black">{ALGORITHM_NAMES[recommendation.option]}</span>
                       </p>
                    </div>
                  )}
 
-                 {/* Action Instruction Box */}
-                 <div className="bg-[#0f172a] border border-[#3b82f6]/40 rounded-lg p-5 shadow-lg">
-                    <p className="text-[13px] text-white font-bold tracking-wide text-center">
-                       Press Run when you are ready. Each file will be processed separately.
+                 <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-5">
+                    <p className="text-[13px] text-slate-400 tracking-wide text-center">
+                       Use the run button when ready to start processing the selected file.
                     </p>
                  </div>
               </div>
             ) : (
-              <div className="bg-[#0f172a] border border-[#3b82f6]/40 rounded-lg p-10 flex items-center justify-center">
-                <p className="text-[12px] text-slate-500 font-bold tracking-widest uppercase">
-                  Upload one or more files first. Benchmark and recommendations will appear here automatically.
-                </p>
-              </div>
+              <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-10" />
             )}
           </section>
         </div>

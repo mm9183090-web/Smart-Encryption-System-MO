@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
-export type ViewType = 'dashboard' | 'encryption' | 'passwords' | 'malware' | 'chatbot' | 'settings' | 'logs';
+export type ViewType = 'dashboard' | 'securityOverview' | 'encryption' | 'passwords' | 'malware' | 'chatbot' | 'settings' | 'logs';
 
 interface SidebarProps {
   activeView: ViewType;
@@ -30,6 +30,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeView, setActiveView, onLogout }
     { id: 'malware', label: 'Malware Scan', icon: ShieldAlert },
     { id: 'chatbot', label: 'AI Assistant', icon: MessageSquare },
     { id: 'logs', label: 'System Logs', icon: Database },
+    { id: 'securityOverview', label: 'Security Overview', icon: Shield },
   ];
 
   return (
@@ -62,7 +63,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeView, setActiveView, onLogout }
       <div className="p-6 border-t border-[var(--border)]">
         <div className="text-[10px] text-[#475569] mb-1 uppercase font-bold tracking-widest">CONNECTED AS</div>
         <div className="flex items-center justify-between group">
-          <div className="text-sm font-medium truncate max-w-[140px]">admin_ops_01</div>
+          <div className="text-sm font-medium truncate max-w-[140px]">security_admin</div>
           <button 
             onClick={onLogout}
             className="text-slate-500 hover:text-[var(--cyber-red)] transition-colors"
