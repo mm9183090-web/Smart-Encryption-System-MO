@@ -2,19 +2,53 @@
 <img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
 </div>
 
-# Run and deploy your AI Studio app
+# Smart Encryption System
 
-This contains everything you need to run your app locally.
+AI-powered cybersecurity platform featuring:
 
-View your app in AI Studio: https://ai.studio/apps/37fbe1a1-9de8-4c08-8ce0-2e189d3a9db8
+- Real-time malware scanning using ClamAV
+- AI cybersecurity assistant using OpenRouter
+- File encryption and decryption tools
+- Password strength analysis
+- Threat detection dashboard
+- Heuristic malware analysis engine
+
+---
+
+## Features
+
+### Malware Scanner
+- Real ClamAV antivirus integration
+- Deep heuristic scanning
+- Entropy analysis
+- Suspicious string detection
+- Threat probability scoring
+
+### AI Cybersecurity Assistant
+- Powered by OpenRouter AI
+- Cybersecurity guidance
+- Encryption explanations
+- Threat awareness support
+
+### Encryption Tools
+- AES encryption
+- RSA encryption
+- Hashing utilities
+- Secure password generation
+
+---
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
+### Prerequisites
+- Node.js
+- ClamAV installed on Windows
 
+---
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### Installation
+
+1. Clone the repository
+
+```bash
+git clone https://github.com/mm9183090-web/smart-encryption-system-4-.git
