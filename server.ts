@@ -393,6 +393,130 @@ async function startServer() {
     }
   });
 
+  // =========================
+  // URL SCAN ROUTE
+  // =========================
+
+  app.post("/api/scan-url", async (req, res) => {
+
+    try {
+
+      const { url } = req.body;
+
+      if (!url) {
+        return res.status(400).json({
+          error: "No URL provided"
+        });
+      }
+
+      const submitResponse = await fetch(
+        "https://www.virustotal.com/api/v3/urls",
+        {
+          method: "POST",
+
+          headers: {
+            "x-apikey":
+              process.env.VIRUSTOTAL_API_KEY || "",
+
+            "Content-Type":
+              "application/x-www-form-urlencoded",
+          },
+
+          body: new URLSearchParams({ url }),
+        }
+      );
+
+      const submitData =
+        await submitResponse.json();
+
+      const analysisId =
+        submitData.data?.id;
+
+      if (!analysisId) {
+
+        return res.status(500).json({
+          error:
+            "VirusTotal URL submission failed",
+
+          details: submitData,
+        });
+      }
+
+      const reportResponse = await fetch(
+        `https://www.virustotal.com/api/v3/analyses/${analysisId}`,
+        {
+          headers: {
+            "x-apikey":
+              process.env.VIRUSTOTAL_API_KEY || "",
+          },
+        }
+      );
+
+      const reportData =
+        await reportResponse.json();
+
+      const stats =
+        reportData.data?.attributes?.stats || {};
+
+      const malicious =
+        stats.malicious || 0;
+
+      const suspicious =
+        stats.suspicious || 0;
+
+      const harmless =
+        stats.harmless || 0;
+
+      let status = "safe";
+      let score = 0;
+
+      if (malicious > 0) {
+
+        status = "malicious";
+        score = 90;
+
+      } else if (suspicious > 0) {
+
+        status = "suspicious";
+        score = 50;
+      }
+
+      res.json({
+
+        status,
+        score,
+
+        summary: [
+          `Malicious engines: ${malicious}`,
+          `Suspicious engines: ${suspicious}`,
+          `Harmless engines: ${harmless}`,
+        ],
+
+        details: {
+          engine:
+            "VirusTotal URL Reputation Engine",
+
+          url,
+
+          malicious,
+          suspicious,
+          harmless,
+        },
+      });
+
+    } catch (error) {
+
+      console.error(
+        "VirusTotal URL Scan Error:",
+        error
+      );
+
+      res.status(500).json({
+        error: "URL scan failed"
+      });
+    }
+  });
+
   app.post(
     "/api/scan",
     upload.single("file"),
