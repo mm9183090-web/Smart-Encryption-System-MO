@@ -2,13 +2,19 @@
 const ACTIVITIES_KEY = 'smartcrypto_activities';
 const STATS_KEY = 'smartcrypto_stats';
 
+const getCurrentUserKey = (baseKey: string) => {
+  const user = JSON.parse(localStorage.getItem('smartcrypto_user') || 'null');
+  const identifier = user?.email || user?.uid || 'guest';
+  return `${baseKey}_${identifier}`;
+};
+
 const getLocalActivities = () => {
-  const stored = localStorage.getItem(ACTIVITIES_KEY);
+  const stored = localStorage.getItem(getCurrentUserKey(ACTIVITIES_KEY));
   return stored ? JSON.parse(stored) : [];
 };
 
 const getLocalStats = () => {
-  const stored = localStorage.getItem(STATS_KEY);
+  const stored = localStorage.getItem(getCurrentUserKey(STATS_KEY));
   return stored ? JSON.parse(stored) : {
     encryptedFiles: 0,
     passwordsScanned: 0,
@@ -32,7 +38,7 @@ export const logActivity = async (
   };
   
   activities.unshift(newActivity);
-  localStorage.setItem(ACTIVITIES_KEY, JSON.stringify(activities.slice(0, 50)));
+  localStorage.setItem(getCurrentUserKey(ACTIVITIES_KEY), JSON.stringify(activities.slice(0, 50)));
 
   // Update stats
   const stats = getLocalStats();
@@ -43,7 +49,7 @@ export const logActivity = async (
   } else if (type === 'threat') {
     stats.threatsBlocked = (stats.threatsBlocked || 0) + 1;
   }
-  localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  localStorage.setItem(getCurrentUserKey(STATS_KEY), JSON.stringify(stats));
 
   // Trigger callbacks
   triggerListeners();

@@ -124,11 +124,6 @@ export default function App() {
             <div className="flex items-center gap-2 text-[10px] font-bold font-mono text-[var(--cyber-green)]">
               <span className="status-dot bg-[var(--cyber-green)]"></span> CYBER DEFENSE ACTIVE
             </div>
-            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold ring-1 ring-[var(--border)] overflow-hidden">
-              <div className="w-full h-full bg-gradient-to-br from-[var(--neon)] to-blue-600 opacity-20 flex items-center justify-center">
-                {user.name?.[0]?.toUpperCase() || 'A'}
-              </div>
-            </div>
           </div>
         </header>
 
@@ -162,16 +157,6 @@ export default function App() {
           </AnimatePresence>
         </div>
 
-        {/* Floating Scan Indicator */}
-        <div className="fixed bottom-6 right-6 z-50">
-          <div className="glass-card flex items-center gap-3 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-[var(--cyber-blue)] shadow-[0_0_20px_rgba(0,0,0,0.5)] border-[var(--cyber-blue)]/20">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--cyber-blue)] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--cyber-blue)]"></span>
-            </span>
-            REAL-TIME CYBER DEFENSE: ACTIVE
-          </div>
-        </div>
       </main>
     </div>
   );

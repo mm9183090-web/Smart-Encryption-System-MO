@@ -1,54 +1,78 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
-
 # Smart Encryption System
 
-AI-powered cybersecurity platform featuring:
+Smart Encryption System is an AI-powered cybersecurity platform designed to provide advanced protection, malware analysis, secure encryption, and real-time threat monitoring through an interactive dashboard.
 
-- Real-time malware scanning using ClamAV
-- AI cybersecurity assistant using OpenRouter
-- File encryption and decryption tools
-- Password strength analysis
-- Threat detection dashboard
-- Heuristic malware analysis engine
+The platform combines multiple cybersecurity technologies into one unified environment to help users analyze files, scan suspicious URLs, encrypt sensitive data, and monitor system security posture.
 
 ---
 
-## Features
+## Main Features
 
-### Malware Scanner
-- Real ClamAV antivirus integration
-- Deep heuristic scanning
-- Entropy analysis
-- Suspicious string detection
+### Malware Detection
+- Real-time malware scanning using ClamAV
+- Heuristic threat analysis
+- Suspicious file detection
 - Threat probability scoring
+- File integrity verification
+
+### URL Reputation Analysis
+- VirusTotal URL reputation integration
+- Detection of malicious and phishing links
+- Threat classification system
+- Real-time scan results
+
+### File Encryption & Decryption
+- AES-256 encryption
+- RSA encryption
+- Hybrid AES-256-GCM + RSA encryption
+- ChaCha20-Poly1305 encryption
+- Benchmark and recommendation engine
 
 ### AI Cybersecurity Assistant
-- Powered by OpenRouter AI
-- Cybersecurity guidance
-- Encryption explanations
+- AI-powered security assistant
+- Cybersecurity guidance and explanations
 - Threat awareness support
+- Encryption recommendations
 
-### Encryption Tools
-- AES encryption
-- RSA encryption
-- Hashing utilities
-- Secure password generation
+### Security Dashboard
+- Dynamic security posture monitoring
+- Threat detection statistics
+- System integrity tracking
+- Real-time activity logs
+- Security infrastructure overview
 
 ---
 
-## Run Locally
+## Technologies Used
 
-### Prerequisites
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
 - Node.js
-- ClamAV installed on Windows
+- ClamAV
+- VirusTotal API
+- OpenRouter AI
 
 ---
 
-### Installation
+## Project Goal
 
-1. Clone the repository
+The goal of this project is to build an intelligent cybersecurity platform capable of combining malware defense, secure encryption, AI assistance, and threat monitoring into a single modern system suitable for educational and security-focused environments.
 
-```bash
-git clone https://github.com/mm9183090-web/smart-encryption-system-4-.git
+---
+
+## System Capabilities
+
+- Scan files for malware
+- Analyze suspicious URLs
+- Encrypt and decrypt files securely
+- Monitor security activity in real time
+- Provide AI-powered cybersecurity assistance
+- Generate benchmark-based encryption recommendations
+
+---
+
+## Disclaimer
+
+This project was developed for educational and cybersecurity research purposes.

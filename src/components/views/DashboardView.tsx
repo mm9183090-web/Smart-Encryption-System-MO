@@ -15,11 +15,66 @@ interface DashboardViewProps {
 }
 
 const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }) => {
+  // Calculate dynamic values from activities
+  const scanCount = activities.filter(activity => activity.type === 'scan').length;
+  const threatCount = activities.filter(activity =>
+    activity.status === 'blocked' ||
+    activity.status === 'warning' ||
+    activity.type === 'threat'
+  ).length;
+
+  // Find the most recent scan or threat log to determine current security posture
+  const latestScanLog = activities.find(activity =>
+    activity.type === 'scan' || activity.type === 'threat'
+  );
+
+  let securityPosture = 'SAFE';
+  let postureColor = 'text-[var(--cyber-green)]';
+  let threatBarColor = 'bg-[var(--cyber-green)]';
+  let threatText = 'System operating normally. No active malware threats detected.';
+
+  // Determine posture based on latest scan/threat log status
+  if (latestScanLog) {
+    if (latestScanLog.status === 'blocked' || latestScanLog.type === 'threat') {
+      securityPosture = 'THREAT DETECTED';
+      postureColor = 'text-[var(--cyber-red)]';
+      threatBarColor = 'bg-[var(--cyber-red)]';
+      threatText = 'Threat activity detected. Immediate review recommended.';
+    } else if (latestScanLog.status === 'warning') {
+      securityPosture = 'SUSPICIOUS';
+      postureColor = 'text-yellow-400';
+      threatBarColor = 'bg-yellow-500';
+      threatText = 'Suspicious activity detected. Review recent security logs.';
+    }
+    // else status === 'secure' or other, keep SAFE
+  }
+
+  const secureCount = activities.filter(activity => activity.status === 'secure').length;
+  const totalLogs = activities.length;
+
+  // Calculate System Integrity starting from 100% and adjusting based on scan results
+  let systemIntegrity = 100;
+  const scanLogs = activities.filter(activity => activity.type === 'scan' || activity.type === 'threat');
+  for (const log of scanLogs) {
+    if (log.status === 'blocked' || log.type === 'threat') {
+      systemIntegrity -= 10;
+    } else if (log.status === 'warning') {
+      systemIntegrity -= 5;
+    } else if (log.status === 'failed') {
+      systemIntegrity -= 3;
+    } else if (log.status === 'secure') {
+      systemIntegrity += 2;
+    }
+  }
+  // Clamp between 0 and 100
+  systemIntegrity = Math.max(0, Math.min(100, systemIntegrity));
+  const systemIntegrityStr = systemIntegrity.toFixed(1);
+
   const cards = [
     { label: 'Encrypted Files', value: stats.encryptedFiles, icon: Lock, color: 'text-[var(--cyber-blue)]' },
-    { label: 'Malware Scans', value: stats.passwordsScanned, icon: Key, color: 'text-[var(--cyber-green)]' },
-    { label: 'Threats Detected', value: stats.threatsBlocked, icon: Shield, color: 'text-[var(--cyber-red)]' },
-    { label: 'System Integrity', value: '99.9%', icon: Activity, color: 'text-yellow-400' },
+    { label: 'Malware Scans', value: scanCount, icon: Key, color: 'text-[var(--cyber-green)]' },
+    { label: 'Threats Detected', value: threatCount, icon: Shield, color: 'text-[var(--cyber-red)]' },
+    { label: 'System Integrity', value: `${systemIntegrityStr}%`, icon: Activity, color: 'text-yellow-400' },
   ];
 
   const lastVerified = stats.lastActivity !== 'N/A' ? stats.lastActivity : formatDate(Date.now());
@@ -40,9 +95,9 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
           <div className="space-y-2">
             <div className="text-[10px] uppercase tracking-[0.35em] text-slate-500">Security Posture</div>
             <div className="flex items-center gap-3">
-              <Shield className="w-5 h-5 text-[var(--cyber-green)]" />
+              <Shield className={cn("w-5 h-5", postureColor)} />
               <div>
-                <div className="text-2xl font-bold text-[var(--cyber-green)]">SAFE</div>
+                <div className={cn("text-2xl font-bold", postureColor)}>{securityPosture}</div>
                 <div className="text-sm text-slate-400">Perimeter integrity verified.</div>
               </div>
             </div>
@@ -124,12 +179,12 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
             <div className="mt-8 pt-4 border-t border-[var(--border)]">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Threat Posture</span>
-                <span className="text-xs font-bold text-[var(--cyber-green)]">SAFE</span>
+                <span className={cn("text-xs font-bold", postureColor)}>{securityPosture}</span>
               </div>
               <div className="relative w-full h-2 bg-slate-800 rounded-full overflow-hidden">
-                <div className="absolute top-0 left-0 h-full bg-[var(--cyber-green)] w-full" />
+                <div className={cn("absolute top-0 left-0 h-full w-full", threatBarColor)} />
               </div>
-              <p className="text-[10px] text-slate-600 mt-2 font-mono">System operating normally. No active malware threats detected.</p>
+              <p className="text-[10px] text-slate-600 mt-2 font-mono">{threatText}</p>
             </div>
           </div>
         </div>

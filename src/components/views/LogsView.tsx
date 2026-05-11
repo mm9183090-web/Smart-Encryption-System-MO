@@ -7,6 +7,7 @@ import { formatDate, cn } from '../../lib/utils';
 const LogsView: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
   const [filter, setFilter] = useState('');
+  const [eventType, setEventType] = useState('all');
 
   const downloadReport = (log: any) => {
     const reportContent = `
@@ -53,10 +54,14 @@ SmartCrypto Cyber Defense Platform
     return () => unsub();
   }, []);
 
-  const filteredLogs = logs.filter(log =>
-    log.description.toLowerCase().includes(filter.toLowerCase()) ||
-    log.type.toLowerCase().includes(filter.toLowerCase())
-  );
+  const filteredLogs = logs.filter((log) => {
+    const matchesSearch =
+      log.description.toLowerCase().includes(filter.toLowerCase()) ||
+      log.type.toLowerCase().includes(filter.toLowerCase());
+    const matchesEvent =
+      eventType === 'all' || log.type.toLowerCase() === eventType;
+    return matchesSearch && matchesEvent;
+  });
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
@@ -68,11 +73,7 @@ SmartCrypto Cyber Defense Platform
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button className="cyber-button text-xs font-bold flex items-center gap-2">
-            <Download className="w-4 h-4" /> EXPORT DEC-7
-          </button>
-        </div>
+        <div className="flex items-center gap-2" />
       </div>
 
       <div className="glass-card overflow-hidden">
@@ -92,10 +93,19 @@ SmartCrypto Cyber Defense Platform
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-slate-500" />
 
-            <select className="bg-transparent border-none text-xs font-bold text-slate-400 focus:ring-0 cursor-pointer">
-              <option>ALL EVENTS</option>
-              <option>ENCRYPTION</option>
-              <option>THREATS</option>
+            <select
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
+              className="bg-transparent border-none text-xs font-bold text-slate-400 focus:ring-0 cursor-pointer"
+            >
+              <option value="all">ALL EVENTS</option>
+              <option value="scan">SCANS</option>
+              <option value="threat">THREATS</option>
+              <option value="auth">AUTH</option>
+              <option value="encryption">ENCRYPTION</option>
+              <option value="decryption">DECRYPTION</option>
+              <option value="ai">AI ASSISTANT</option>
+              <option value="url scan">URL SCANS</option>
             </select>
           </div>
         </div>

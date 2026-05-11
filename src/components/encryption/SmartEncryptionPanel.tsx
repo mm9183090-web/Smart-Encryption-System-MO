@@ -274,6 +274,9 @@ const SmartEncryptionPanel: React.FC = () => {
 
               {/* Upload File(s) */}
               <div className="space-y-3">
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">
+                  {mode === 'encrypt' ? 'Upload file' : 'Upload encrypted file'}
+                </label>
                 <div className="flex flex-col sm:flex-row gap-3 items-center">
                   <div className="flex-1 min-h-[52px] rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm text-slate-300 flex items-center">
                     {file ? (
@@ -303,12 +306,14 @@ const SmartEncryptionPanel: React.FC = () => {
               </div>
 
               <div>
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Optional Private Key Password</label>
+                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">
+                  {mode === 'encrypt' ? 'OPTIONAL ENCRYPTION PASSWORD' : 'DECRYPTION PASSWORD'}
+                </label>
                 <div className="relative">
                   <input 
                     type={showPassword ? "text" : "password"}
                     className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-medium focus:border-blue-500/50 outline-none transition-all placeholder:text-slate-800"
-                    placeholder="Enter password to protect the vault"
+                    placeholder={mode === 'encrypt' ? 'Enter password to protect encrypted file' : 'Enter the password used during encryption'}
                   />
                   <button 
                     onClick={() => setShowPassword(!showPassword)}
@@ -340,22 +345,26 @@ const SmartEncryptionPanel: React.FC = () => {
                 </div>
               )}
 
-              {/* Choose Algorithm */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Choose Algorithm</label>
-                <div className="relative">
-                  <select 
-                    onChange={handleAlgorithmChange}
-                    className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-semibold appearance-none focus:border-blue-500/50 outline-none transition-all cursor-pointer"
-                  >
-                    <option>Auto Recommended</option>
-                    <option>Hybrid AES-256-GCM + RSA</option>
-                    <option>AES-256 Secure Encryption</option>
-                    <option>Hybrid ChaCha20-Poly1305 + RSA</option>
-                  </select>
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
-                </div>
-              </div>
+              {mode === 'encrypt' && (
+                <>
+                  {/* Choose Algorithm */}
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">Choose Algorithm</label>
+                    <div className="relative">
+                      <select 
+                        onChange={handleAlgorithmChange}
+                        className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-semibold appearance-none focus:border-blue-500/50 outline-none transition-all cursor-pointer"
+                      >
+                        <option>Auto Recommended</option>
+                        <option>Hybrid AES-256-GCM + RSA</option>
+                        <option>AES-256 Secure Encryption</option>
+                        <option>Hybrid ChaCha20-Poly1305 + RSA</option>
+                      </select>
+                      <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </section>
         </div>
@@ -444,14 +453,15 @@ const SmartEncryptionPanel: React.FC = () => {
                 )}
               </AnimatePresence>
 
-              {/* Recommendation Choice Status Box */}
-              <div className="bg-[#0f172a] border border-[#334155] rounded-xl p-4">
-                <p className="text-[12px] text-white font-bold tracking-wide">
-                  {recommendation && mode === 'encrypt' 
-                    ? `Recommended algorithm: ${ALGORITHM_NAMES[recommendation.option]}` 
-                    : "Auto recommended algorithm will be selected after upload."}
-                </p>
-              </div>
+              {mode === 'encrypt' && (
+                <div className="bg-[#0f172a] border border-[#334155] rounded-xl p-4">
+                  <p className="text-[12px] text-white font-bold tracking-wide">
+                    {recommendation 
+                      ? `Recommended algorithm: ${ALGORITHM_NAMES[recommendation.option]}` 
+                      : "Auto recommended algorithm will be selected after upload."}
+                  </p>
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row items-center gap-4 pt-2">
                 <button 
@@ -477,14 +487,14 @@ const SmartEncryptionPanel: React.FC = () => {
             </div>
           </section>
 
-          {/* Benchmark & Recommendation Section */}
-          <section className="space-y-6">
-            <div className="flex items-center gap-2">
-              <h2 className="text-[14px] font-black uppercase tracking-widest text-white">Automatic Benchmark & Recommendation</h2>
-              <RefreshCcw className="w-3.5 h-3.5 text-slate-600" />
-            </div>
+          {mode === 'encrypt' && (
+            <section className="space-y-6">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[14px] font-black uppercase tracking-widest text-white">Automatic Benchmark & Recommendation</h2>
+                <RefreshCcw className="w-3.5 h-3.5 text-slate-600" />
+              </div>
 
-            {file && benchmarkData.length > 0 && mode === 'encrypt' ? (
+              {file && benchmarkData.length > 0 ? (
               <div className="space-y-6">
                  {/* File Subtitle */}
                  <h3 className="text-xl font-black text-white tracking-tight">{file.name}</h3>
@@ -503,7 +513,7 @@ const SmartEncryptionPanel: React.FC = () => {
                      </thead>
                      <tbody className="text-[11px] font-medium text-slate-300">
                        {benchmarkData.map((row, idx) => (
-                         <tr key={idx} className={idx % 2 === 0 ? 'bg-slate-950' : 'bg-slate-900'}>
+                         <tr key={idx} className="bg-slate-950 hover:bg-slate-900 transition-colors">
                            <td className="px-4 py-4 font-semibold text-white">{row.algo}</td>
                            <td className="px-4 py-4 text-center font-mono text-slate-400">{row.time}</td>
                            <td className="px-4 py-4 text-center font-mono text-slate-400">{row.inputSize}</td>
@@ -516,13 +526,6 @@ const SmartEncryptionPanel: React.FC = () => {
                    </table>
                  </div>
 
-                 {recommendation && (
-                   <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-5">
-                      <p className="text-[13px] text-white font-bold tracking-wide">
-                        Recommended: <span className="text-blue-400 font-black">{ALGORITHM_NAMES[recommendation.option]}</span>
-                      </p>
-                   </div>
-                 )}
 
                  <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-5">
                     <p className="text-[13px] text-slate-400 tracking-wide text-center">
@@ -534,6 +537,7 @@ const SmartEncryptionPanel: React.FC = () => {
               <div className="rounded-xl border border-slate-800 bg-slate-950/90 p-10" />
             )}
           </section>
+          )}
         </div>
       </div>
 
