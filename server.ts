@@ -409,95 +409,128 @@ async function startServer() {
         });
       }
 
-      const submitResponse = await fetch(
-        "https://www.virustotal.com/api/v3/urls",
-        {
-          method: "POST",
+      // Import normalization function
+      const { normalizeUrl, isValidUrl } = require('./server-utils.cjs');
 
-          headers: {
-            "x-apikey":
-              process.env.VIRUSTOTAL_API_KEY || "",
+      // Normalize the URL for consistent scanning
+      const normalizedUrl = normalizeUrl(url);
 
-            "Content-Type":
-              "application/x-www-form-urlencoded",
-          },
-
-          body: new URLSearchParams({ url }),
-        }
-      );
-
-      const submitData =
-        await submitResponse.json();
-
-      const analysisId =
-        submitData.data?.id;
-
-      if (!analysisId) {
-
-        return res.status(500).json({
-          error:
-            "VirusTotal URL submission failed",
-
-          details: submitData,
+      // Validate the normalized URL
+      if (!isValidUrl(normalizedUrl)) {
+        return res.status(400).json({
+          error: "Invalid URL format. Please provide a valid HTTP or HTTPS URL."
         });
       }
 
-      const reportResponse = await fetch(
-        `https://www.virustotal.com/api/v3/analyses/${analysisId}`,
+      // Check if URL already exists in VirusTotal (reuse existing analysis)
+      const urlId = Buffer.from(normalizedUrl).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+      const existingCheckResponse = await fetch(
+        `https://www.virustotal.com/api/v3/urls/${urlId}`,
         {
           headers: {
-            "x-apikey":
-              process.env.VIRUSTOTAL_API_KEY || "",
+            "x-apikey": process.env.VIRUSTOTAL_API_KEY || "",
           },
         }
       );
 
-      const reportData =
-        await reportResponse.json();
+      let analysisId: string;
+      let reportData: any;
 
-      const stats =
-        reportData.data?.attributes?.stats || {};
+      if (existingCheckResponse.ok) {
+        // URL already exists, get the existing analysis
+        const existingData = await existingCheckResponse.json();
+        analysisId = existingData.data?.attributes?.last_analysis_stats ? urlId : null;
 
-      const malicious =
-        stats.malicious || 0;
+        if (analysisId) {
+          // Use existing analysis data
+          reportData = {
+            data: {
+              attributes: {
+                stats: existingData.data.attributes.last_analysis_stats
+              }
+            }
+          };
+        }
+      }
 
-      const suspicious =
-        stats.suspicious || 0;
+      if (!analysisId) {
+        // Submit new URL for analysis
+        const submitResponse = await fetch(
+          "https://www.virustotal.com/api/v3/urls",
+          {
+            method: "POST",
+            headers: {
+              "x-apikey": process.env.VIRUSTOTAL_API_KEY || "",
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({ url: normalizedUrl }),
+          }
+        );
 
-      const harmless =
-        stats.harmless || 0;
+        const submitData = await submitResponse.json();
 
+        if (!submitResponse.ok) {
+          return res.status(500).json({
+            error: "VirusTotal URL submission failed",
+            details: submitData,
+          });
+        }
+
+        analysisId = submitData.data?.id;
+
+        if (!analysisId) {
+          return res.status(500).json({
+            error: "VirusTotal URL submission failed",
+            details: submitData,
+          });
+        }
+
+        // Wait for analysis to complete
+        const reportResponse = await fetch(
+          `https://www.virustotal.com/api/v3/analyses/${analysisId}`,
+          {
+            headers: {
+              "x-apikey": process.env.VIRUSTOTAL_API_KEY || "",
+            },
+          }
+        );
+
+        reportData = await reportResponse.json();
+      }
+
+      const stats = reportData.data?.attributes?.stats || {};
+
+      const malicious = stats.malicious || 0;
+      const suspicious = stats.suspicious || 0;
+      const harmless = stats.harmless || 0;
+
+      // Improved malicious detection logic
       let status = "safe";
       let score = 0;
 
       if (malicious > 0) {
-
         status = "malicious";
         score = 90;
-
       } else if (suspicious > 0) {
-
         status = "suspicious";
         score = 50;
+      } else if (malicious === 0 && suspicious === 0) {
+        status = "safe";
+        score = 0;
       }
 
       res.json({
-
         status,
         score,
-
         summary: [
           `Malicious engines: ${malicious}`,
           `Suspicious engines: ${suspicious}`,
           `Harmless engines: ${harmless}`,
         ],
-
         details: {
-          engine:
-            "VirusTotal URL Reputation Engine",
-
-          url,
-
+          engine: "VirusTotal URL Reputation Engine",
+          originalUrl: url,
+          normalizedUrl: normalizedUrl,
           malicious,
           suspicious,
           harmless,

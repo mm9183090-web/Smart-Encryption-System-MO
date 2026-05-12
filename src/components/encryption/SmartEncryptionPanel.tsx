@@ -34,6 +34,9 @@ const SmartEncryptionPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'encrypt' | 'decrypt'>('encrypt');
   const [showPassword, setShowPassword] = useState(false);
+  const [keyType, setKeyType] = useState<'rsa' | 'aes' | 'none'>('none');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [passwordRequired, setPasswordRequired] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const generateBenchmark = (selectedFile: File) => {
@@ -90,6 +93,25 @@ const SmartEncryptionPanel: React.FC = () => {
       } else {
         if (!selected.name.endsWith('.json')) {
            setError("Please upload an encrypted .json payload for decryption.");
+           setKeyType('none');
+        } else {
+          // Check if this is a multi-layer encryption (needs AES key) or hybrid (needs RSA key)
+          try {
+            const text = await selected.text();
+            const payload = JSON.parse(text) as EncryptionResult;
+            if (payload.metadata.option === 'multi-layer') {
+              setKeyType('aes');
+            } else if (payload.metadata.option === 'aes-rsa' || payload.metadata.option === 'chacha-rsa') {
+              setKeyType('rsa');
+            } else {
+              setKeyType('none');
+            }
+            setPasswordRequired(payload.metadata.passwordRequired || false);
+          } catch {
+            setError("Invalid encrypted file format.");
+            setKeyType('none');
+            setPasswordRequired(false);
+          }
         }
       }
     }
@@ -124,7 +146,7 @@ const SmartEncryptionPanel: React.FC = () => {
     setResult(null);
     try {
       const { publicKey } = await EncryptionEngine.getRSAKeys();
-      const res = await EncryptionEngine.encrypt(file, recommendation.option, publicKey);
+      const res = await EncryptionEngine.encrypt(file, recommendation.option, publicKey, passwordInput || undefined);
       setResult(res);
       logActivity('encryption', `Processed: ${file.name}`, 'secure');
     } catch (err: any) {
@@ -149,34 +171,39 @@ const SmartEncryptionPanel: React.FC = () => {
     }
   };
 
-  const wrapKeyIfMissingHeaders = (key: string) => {
-    let k = key.trim();
-    if (!k.includes('-----BEGIN')) {
-      return `-----BEGIN RSA PRIVATE KEY-----\n${k}\n-----END RSA PRIVATE KEY-----`;
-    }
-    return k;
-  };
-
   const handleDecrypt = async () => {
     if (!file) return;
-    if (!privateKeyInput) {
-      setError("Please provide a private key to decrypt the vault.");
+    
+    if (passwordRequired && !passwordInput.trim()) {
+      setError("Password is required to decrypt this file. Please enter the password used during encryption.");
       return;
     }
+    
+    if (keyType === 'none') {
+      setError("Unable to determine encryption type. Please re-upload the encrypted file.");
+      return;
+    }
+    
+    if (!privateKeyInput) {
+      setError(keyType === 'aes' 
+        ? "AES encryption key is required. Please provide the key." 
+        : "Private key is required for hybrid algorithm decryption.");
+      return;
+    }
+    
     setProcessing(true);
     setError(null);
     try {
       const text = await file.text();
       const payload = JSON.parse(text) as EncryptionResult;
-      const formattedKey = wrapKeyIfMissingHeaders(privateKeyInput);
-      const blob = await EncryptionEngine.decrypt(payload.data, payload.metadata, formattedKey);
+      const blob = await EncryptionEngine.decrypt(payload.data, payload.metadata, privateKeyInput, passwordInput || undefined);
       setDecryptedFile({
         blob,
         name: payload.metadata.fileName.replace('.encrypted.json', '').replace('.encrypted', '') || 'decrypted_file'
       });
       logActivity('decryption', `Restored cargo: ${payload.metadata.fileName}`, 'secure');
     } catch (err: any) {
-      setError("Decryption failed. Check if the private key matches the one used for encryption.");
+      setError(err.message || "Decryption failed. Check the encrypted file and key.");
     } finally {
       setProcessing(false);
     }
@@ -184,16 +211,35 @@ const SmartEncryptionPanel: React.FC = () => {
 
   const downloadKey = async () => {
     if (!result) return;
-    const { privateKey } = await EncryptionEngine.getRSAKeys();
-    const keyBlob = new Blob([privateKey], { type: 'text/plain' });
-    const url = URL.createObjectURL(keyBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${result.metadata.fileName}.private.key`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    
+    if (result.metadata.option === 'multi-layer') {
+      // For AES-256 Secure Encryption, export the plaintext AES key
+      if (!result.sessionKeyPlaintext) {
+        setError("AES key not available. Please re-encrypt the file.");
+        return;
+      }
+      const keyBlob = new Blob([result.sessionKeyPlaintext], { type: 'text/plain' });
+      const url = URL.createObjectURL(keyBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${result.metadata.fileName}.aes.key`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } else {
+      // For hybrid algorithms (aes-rsa, chacha-rsa), download the RSA private key
+      const { privateKey } = await EncryptionEngine.getRSAKeys();
+      const keyBlob = new Blob([privateKey], { type: 'text/plain' });
+      const url = URL.createObjectURL(keyBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${result.metadata.fileName}.private.key`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
   };
 
   const clearWorkspace = () => {
@@ -203,7 +249,10 @@ const SmartEncryptionPanel: React.FC = () => {
     setResult(null);
     setDecryptedFile(null);
     setPrivateKeyInput('');
+    setPasswordInput('');
     setError(null);
+    setKeyType('none');
+    setPasswordRequired(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -305,44 +354,77 @@ const SmartEncryptionPanel: React.FC = () => {
                 <p className="text-[10px] text-slate-500">Supports TXT, CSV, JSON, PY, HTML, MD, XML, LOG, PNG, JPG, BIN, ENC</p>
               </div>
 
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">
-                  {mode === 'encrypt' ? 'OPTIONAL ENCRYPTION PASSWORD' : 'DECRYPTION PASSWORD'}
-                </label>
-                <div className="relative">
-                  <input 
-                    type={showPassword ? "text" : "password"}
-                    className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-medium focus:border-blue-500/50 outline-none transition-all placeholder:text-slate-800"
-                    placeholder={mode === 'encrypt' ? 'Enter password to protect encrypted file' : 'Enter the password used during encryption'}
-                  />
-                  <button 
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-400 transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+              {(mode === 'encrypt' || passwordRequired) && (
+                <div>
+                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2 block">
+                    {mode === 'encrypt' ? 'OPTIONAL ENCRYPTION PASSWORD' : 'DECRYPTION PASSWORD'}
+                  </label>
+                  <div className="relative">
+                    <input 
+                      type={showPassword ? "text" : "password"}
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      className="w-full bg-[#0f172a] border border-[#334155] rounded-lg h-11 px-4 text-xs font-medium focus:border-blue-500/50 outline-none transition-all placeholder:text-slate-800"
+                      placeholder={mode === 'encrypt' ? 'Enter password to protect encrypted file' : 'Enter the password used during encryption'}
+                    />
+                    <button 
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-400 transition-colors"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {mode === 'decrypt' && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Private Key for Decryption</label>
-                    <button 
-                      onClick={() => keyFileInputRef.current?.click()}
-                      className="text-[9px] font-black uppercase text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
-                    >
-                      <UploadIcon className="w-2.5 h-2.5" /> Load from File
-                    </button>
-                    <input ref={keyFileInputRef} type="file" className="hidden" onChange={handleKeyFileChange} />
-                  </div>
-                  <textarea 
-                    value={privateKeyInput}
-                    onChange={(e) => setPrivateKeyInput(e.target.value)}
-                    className="w-full bg-[#0f172a] border border-[#334155] rounded-lg p-4 text-[11px] font-mono leading-relaxed h-32 focus:border-blue-500/50 outline-none transition-all resize-none placeholder:text-slate-800"
-                    placeholder="Paste your private key here when decrypting"
-                  />
-                </div>
+                <>
+                  {keyType === 'aes' && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">AES ENCRYPTION KEY REQUIRED</label>
+                        <button 
+                          onClick={() => keyFileInputRef.current?.click()}
+                          className="text-[9px] font-black uppercase text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                        >
+                          <UploadIcon className="w-2.5 h-2.5" /> Load from File
+                        </button>
+                        <input ref={keyFileInputRef} type="file" className="hidden" onChange={handleKeyFileChange} />
+                      </div>
+                      <textarea 
+                        value={privateKeyInput}
+                        onChange={(e) => setPrivateKeyInput(e.target.value)}
+                        className="w-full bg-[#0f172a] border border-[#334155] rounded-lg p-4 text-[11px] font-mono leading-relaxed h-32 focus:border-blue-500/50 outline-none transition-all resize-none placeholder:text-slate-800"
+                        placeholder="Paste AES encryption key (Base64 format)"
+                      />
+                    </div>
+                  )}
+                  {keyType === 'rsa' && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">RSA PRIVATE KEY REQUIRED</label>
+                        <button 
+                          onClick={() => keyFileInputRef.current?.click()}
+                          className="text-[9px] font-black uppercase text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1"
+                        >
+                          <UploadIcon className="w-2.5 h-2.5" /> Load from File
+                        </button>
+                        <input ref={keyFileInputRef} type="file" className="hidden" onChange={handleKeyFileChange} />
+                      </div>
+                      <textarea 
+                        value={privateKeyInput}
+                        onChange={(e) => setPrivateKeyInput(e.target.value)}
+                        className="w-full bg-[#0f172a] border border-[#334155] rounded-lg p-4 text-[11px] font-mono leading-relaxed h-32 focus:border-blue-500/50 outline-none transition-all resize-none placeholder:text-slate-800"
+                        placeholder="Paste RSA private key used during encryption"
+                      />
+                    </div>
+                  )}
+                  {keyType === 'none' && file && (
+                    <div className="bg-yellow-950/20 border border-yellow-500/30 rounded-lg p-4 text-[11px] text-yellow-300">
+                      <p>⚠ Unable to determine encryption type. Please verify the file is a valid encrypted payload.</p>
+                    </div>
+                  )}
+                </>
               )}
 
               {mode === 'encrypt' && (
@@ -403,11 +485,15 @@ const SmartEncryptionPanel: React.FC = () => {
                         onClick={downloadKey}
                         className="flex-1 flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded text-[10px] font-black uppercase tracking-widest transition-all border border-white/5"
                       >
-                        <Key className="w-3.5 h-3.5 text-blue-400" /> Key
+                        <Key className="w-3.5 h-3.5 text-blue-400" /> {result.metadata.option === 'multi-layer' ? 'Encryption Key' : 'RSA Private Key'}
                       </button>
                       <button 
                         onClick={() => {
-                          const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
+                          // For multi-layer, don't save sessionKeyPlaintext to the encrypted file
+                          const fileToSave = result.metadata.option === 'multi-layer'
+                            ? { data: result.data, metadata: result.metadata }
+                            : result;
+                          const blob = new Blob([JSON.stringify(fileToSave)], { type: 'application/json' });
                           const url = URL.createObjectURL(blob);
                           const a = document.createElement('a');
                           a.href = url;

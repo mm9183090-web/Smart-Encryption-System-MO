@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Shield, Lock, Key, Activity, Zap } from 'lucide-react';
-import { formatDate } from '../../lib/utils';
+import { formatDate, cn } from '../../lib/utils';
 
 interface DashboardViewProps {
   user: any;
@@ -14,18 +14,90 @@ interface DashboardViewProps {
   activities: any[];
 }
 
+const getIntegrityStatus = (score: number) => {
+  if (score > 75) return { label: 'SECURE', color: 'text-[var(--cyber-green)]', glow: 'rgba(34,197,94,0.2)' };
+  if (score > 40) return { label: 'WARNING', color: 'text-yellow-300', glow: 'rgba(251,191,36,0.2)' };
+  return { label: 'CRITICAL', color: 'text-[var(--cyber-red)]', glow: 'rgba(248,113,113,0.2)' };
+};
+
+const IntegrityMeter: React.FC<{ score: number }> = ({ score }) => {
+  const normalizedScore = Math.max(0, Math.min(100, score));
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - normalizedScore / 100);
+  const details = getIntegrityStatus(normalizedScore);
+  const ringColor = normalizedScore > 75
+    ? 'rgb(34 197 94)'
+    : normalizedScore > 40
+      ? 'rgb(251 191 36)'
+      : 'rgb(248 113 113)';
+
+  return (
+    <div className="flex items-center gap-4">
+      <motion.div
+        className="relative rounded-3xl bg-slate-950/70 border border-slate-800 p-4 shadow-[0_0_30px_rgba(15,23,42,0.45)]"
+        style={{ boxShadow: `0 0 30px ${details.glow}` }}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <svg width="110" height="110" viewBox="0 0 110 110" className="block">
+          <circle
+            cx="55"
+            cy="55"
+            r={radius}
+            fill="none"
+            stroke="rgba(148,163,184,0.12)"
+            strokeWidth="10"
+          />
+          <motion.circle
+            cx="55"
+            cy="55"
+            r={radius}
+            fill="none"
+            stroke={ringColor}
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            initial={{ strokeDashoffset: circumference }}
+            animate={{ strokeDashoffset: dashOffset }}
+            transition={{ duration: 1.2, ease: 'easeOut' }}
+            style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
+          />
+        </svg>
+        <motion.div
+          className="absolute inset-0 flex flex-col items-center justify-center text-center"
+          initial={{ opacity: 0, scale: 0.92 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, ease: 'easeOut' }}
+        >
+          <span className="text-3xl font-black text-white tracking-tight">{normalizedScore.toFixed(0)}%</span>
+          <span className={"text-[10px] uppercase tracking-[0.35em] mt-1 " + details.color}>{details.label}</span>
+        </motion.div>
+      </motion.div>
+    </div>
+  );
+};
+
 const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }) => {
+  const safeStats = stats ?? {
+    encryptedFiles: 0,
+    passwordsScanned: 0,
+    threatsBlocked: 0,
+    lastActivity: 'N/A',
+  };
+  const safeActivities = Array.isArray(activities) ? activities : [];
+
   // Calculate dynamic values from activities
-  const scanCount = activities.filter(activity => activity.type === 'scan').length;
-  const threatCount = activities.filter(activity =>
-    activity.status === 'blocked' ||
-    activity.status === 'warning' ||
-    activity.type === 'threat'
+  const scanCount = safeActivities.filter(activity => activity?.type === 'scan').length;
+  const threatCount = safeActivities.filter(activity =>
+    activity?.status === 'blocked' ||
+    activity?.status === 'warning' ||
+    activity?.type === 'threat'
   ).length;
 
   // Find the most recent scan or threat log to determine current security posture
-  const latestScanLog = activities.find(activity =>
-    activity.type === 'scan' || activity.type === 'threat'
+  const latestScanLog = safeActivities.find(activity =>
+    activity?.type === 'scan' || activity?.type === 'threat'
   );
 
   let securityPosture = 'SAFE';
@@ -49,12 +121,12 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
     // else status === 'secure' or other, keep SAFE
   }
 
-  const secureCount = activities.filter(activity => activity.status === 'secure').length;
-  const totalLogs = activities.length;
+  const secureCount = safeActivities.filter(activity => activity?.status === 'secure').length;
+  const totalLogs = safeActivities.length;
 
   // Calculate System Integrity starting from 100% and adjusting based on scan results
   let systemIntegrity = 100;
-  const scanLogs = activities.filter(activity => activity.type === 'scan' || activity.type === 'threat');
+  const scanLogs = safeActivities.filter(activity => activity?.type === 'scan' || activity?.type === 'threat');
   for (const log of scanLogs) {
     if (log.status === 'blocked' || log.type === 'threat') {
       systemIntegrity -= 10;
@@ -71,16 +143,19 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
   const systemIntegrityStr = systemIntegrity.toFixed(1);
 
   const cards = [
-    { label: 'Encrypted Files', value: stats.encryptedFiles, icon: Lock, color: 'text-[var(--cyber-blue)]' },
-    { label: 'Malware Scans', value: scanCount, icon: Key, color: 'text-[var(--cyber-green)]' },
-    { label: 'Threats Detected', value: threatCount, icon: Shield, color: 'text-[var(--cyber-red)]' },
-    { label: 'System Integrity', value: `${systemIntegrityStr}%`, icon: Activity, color: 'text-yellow-400' },
+    { label: 'Encrypted Files', value: safeStats.encryptedFiles ?? 0, icon: Lock, color: 'text-[var(--cyber-blue)]' },
+    { label: 'Malware Scans', value: scanCount ?? 0, icon: Key, color: 'text-[var(--cyber-green)]' },
+    { label: 'Threats Detected', value: threatCount ?? 0, icon: Shield, color: 'text-[var(--cyber-red)]' },
+    { label: 'System Integrity', value: typeof systemIntegrity === 'number' ? systemIntegrity : 0, icon: Activity, color: 'text-yellow-400' },
   ];
 
-  const lastVerified = stats.lastActivity !== 'N/A' ? stats.lastActivity : formatDate(Date.now());
+  const lastVerified = safeStats.lastActivity && safeStats.lastActivity !== 'N/A'
+    ? safeStats.lastActivity
+    : formatDate(Date.now());
+  const lastVerifiedSuffix = lastVerified.includes(',') ? lastVerified.split(',')[1].trim() : lastVerified;
 
   // Fallback activities for UI demo if empty
-  const displayActivities = activities.length > 0 ? activities : [
+  const displayActivities = safeActivities.length > 0 ? safeActivities : [
     { type: 'auth', description: 'Initializing system protocols...', time: Date.now(), status: 'secure' }
   ];
 
@@ -111,22 +186,50 @@ const DashboardView: React.FC<DashboardViewProps> = ({ user, stats, activities }
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((card, i) => (
-          <motion.div
-            key={card.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.05 }}
-            className="glass-card p-4"
-          >
-            <div className="flex items-center justify-between mb-2">
-              <div className="metric-label">{card.label}</div>
-              <card.icon className={cn('w-5 h-5', card.color)} />
-            </div>
-            <div className="metric-value">{card.value}</div>
-            <div className="text-[10px] text-slate-500 mt-2 flex items-center gap-1">
-              <Activity className="w-3 h-3" /> System verified at {lastVerified.split(',')[1]}
-            </div>
-          </motion.div>
+          card.label === 'System Integrity' ? (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="glass-card p-4"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-3 mb-4">
+                    <div>
+                      <div className="metric-label">{card.label}</div>
+                      <div className="text-xs uppercase tracking-[0.35em] text-slate-500 mt-1">Platform health overview</div>
+                    </div>
+                    <card.icon className={cn('w-5 h-5', card.color)} />
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="text-sm text-slate-400">
+                      The integrity meter reflects current security health across scan and threat telemetry.
+                    </div>
+                  </div>
+                </div>
+                <IntegrityMeter score={typeof card.value === 'number' ? card.value : 0} />
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={card.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.05 }}
+              className="glass-card p-4"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <div className="metric-label">{card.label}</div>
+                <card.icon className={cn('w-5 h-5', card.color)} />
+              </div>
+              <div className="metric-value">{card.value}</div>
+              <div className="text-[10px] text-slate-500 mt-2 flex items-center gap-1">
+                <Activity className="w-3 h-3" /> System verified at {lastVerifiedSuffix}
+              </div>
+            </motion.div>
+          )
         ))}
       </div>
 
@@ -211,5 +314,4 @@ const ProtectionItem = ({ label, active, desc }: { label: string, active: boolea
   </div>
 );
 
-import { cn } from '../../lib/utils';
 export default DashboardView;

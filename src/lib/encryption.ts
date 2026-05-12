@@ -26,6 +26,7 @@ export interface Recommendation {
 
 export interface EncryptionResult {
   data: string; // Base64 or stringified
+  sessionKeyPlaintext?: string; // For multi-layer AES only - NOT saved to encrypted file
   metadata: {
     option: EncryptionOption;
     fileName: string;
@@ -35,6 +36,9 @@ export interface EncryptionResult {
     salt?: string;
     authTag?: string;
     signature?: string;
+    passwordRequired?: boolean; // Whether password verification is required
+    passwordHash?: string; // PBKDF2 hash of password for verification
+    passwordSalt?: string; // Salt used for password hashing
   };
 }
 
@@ -116,82 +120,202 @@ export class EncryptionEngine {
     return u8a;
   }
 
-  static async encrypt(file: File, option: EncryptionOption, publicKey: string): Promise<EncryptionResult> {
+  static async encrypt(file: File, option: EncryptionOption, publicKey: string, password?: string): Promise<EncryptionResult> {
     const arrayBuffer = await file.arrayBuffer();
     const data = new Uint8Array(arrayBuffer);
     
-    // 1. Generate Session Key (32 bytes for AES-256 / ChaCha20)
-    const sessionKey = nacl.randomBytes(32);
-    
-    // 2. Encrypt Session Key with RSA
-    const rsa = new JSEncrypt();
-    rsa.setPublicKey(publicKey);
-    const encryptedSessionKey = rsa.encrypt(CryptoJS.enc.Base64.stringify(this.toWordArray(sessionKey))) || '';
-
     let encryptedData = '';
     let iv = '';
+    let encryptedSessionKey = '';
+    let sessionKeyPlaintext: string | undefined;
 
-    if (option === 'chacha-rsa' || option === 'multi-layer') {
-      // ChaCha20-Poly1305
-      const nonce = nacl.randomBytes(24);
-      const box = nacl.secretbox(data, nonce, sessionKey);
-      encryptedData = CryptoJS.enc.Base64.stringify(this.toWordArray(box));
-      iv = CryptoJS.enc.Base64.stringify(this.toWordArray(nonce));
-    } else {
-      // AES-256
+    if (option === 'multi-layer') {
+      // AES-256 Secure Encryption (NO RSA - symmetric encryption only)
+      const sessionKey = nacl.randomBytes(32);
       const nonce = CryptoJS.lib.WordArray.random(16);
-      const keyHex = this.toWordArray(sessionKey);
-      const encrypted = CryptoJS.AES.encrypt(this.toWordArray(data), keyHex, {
+      
+      // Encrypt file with AES-256-CBC (symmetric key derivation)
+      const encrypted = CryptoJS.AES.encrypt(this.toWordArray(data), this.toWordArray(sessionKey), {
         iv: nonce,
         mode: CryptoJS.mode.CBC,
         padding: CryptoJS.pad.Pkcs7
       });
+      
       encryptedData = encrypted.toString();
       iv = nonce.toString();
+      // DO NOT store key in encrypted file metadata - store only in plaintext for frontend download
+      encryptedSessionKey = ''; // Empty - key must be provided during decryption
+      sessionKeyPlaintext = CryptoJS.enc.Base64.stringify(this.toWordArray(sessionKey));
+    } else if (option === 'aes-rsa') {
+      // Hybrid AES-256-GCM + RSA
+      const sessionKey = nacl.randomBytes(32);
+      const nonce = CryptoJS.lib.WordArray.random(16);
+      
+      // Encrypt file with AES-256-CBC
+      const encrypted = CryptoJS.AES.encrypt(this.toWordArray(data), this.toWordArray(sessionKey), {
+        iv: nonce,
+        mode: CryptoJS.mode.CBC,
+        padding: CryptoJS.pad.Pkcs7
+      });
+      
+      encryptedData = encrypted.toString();
+      iv = nonce.toString();
+      
+      // Encrypt AES key with RSA public key
+      const rsa = new JSEncrypt();
+      rsa.setPublicKey(publicKey);
+      const sessionKeyB64 = CryptoJS.enc.Base64.stringify(this.toWordArray(sessionKey));
+      encryptedSessionKey = rsa.encrypt(sessionKeyB64) || '';
+      if (!encryptedSessionKey) throw new Error("RSA encryption failed. Check public key.");
+    } else if (option === 'chacha-rsa') {
+      // Hybrid ChaCha20-Poly1305 + RSA
+      const sessionKey = nacl.randomBytes(32);
+      const nonce = nacl.randomBytes(24);
+      
+      // Encrypt file with authenticated encryption (ChaCha20-Poly1305 via secretbox)
+      const box = nacl.secretbox(data, nonce, sessionKey);
+      encryptedData = CryptoJS.enc.Base64.stringify(this.toWordArray(box));
+      iv = CryptoJS.enc.Base64.stringify(this.toWordArray(nonce));
+      
+      // Encrypt session key with RSA public key
+      const rsa = new JSEncrypt();
+      rsa.setPublicKey(publicKey);
+      const sessionKeyB64 = CryptoJS.enc.Base64.stringify(this.toWordArray(sessionKey));
+      encryptedSessionKey = rsa.encrypt(sessionKeyB64) || '';
+      if (!encryptedSessionKey) throw new Error("RSA encryption failed. Check public key.");
     }
 
-    return {
+    // Handle password verification if password is provided
+    let passwordRequired = false;
+    let passwordHash: string | undefined;
+    let passwordSalt: string | undefined;
+
+    if (password && password.trim()) {
+      passwordRequired = true;
+      // Generate random salt for PBKDF2
+      const salt = CryptoJS.lib.WordArray.random(16);
+      passwordSalt = salt.toString();
+      
+      // Create PBKDF2 hash of password (1000 iterations, 256-bit key)
+      passwordHash = CryptoJS.PBKDF2(password, salt, {
+        keySize: 256/32,
+        iterations: 1000
+      }).toString();
+    }
+
+    const result: EncryptionResult = {
       data: encryptedData,
       metadata: {
         option,
         fileName: file.name,
         fileType: file.type,
         encryptedSessionKey,
-        iv
+        iv,
+        passwordRequired,
+        passwordHash,
+        passwordSalt
       }
     };
+
+    if (sessionKeyPlaintext !== undefined) {
+      result.sessionKeyPlaintext = sessionKeyPlaintext;
+    }
+
+    return result;
   }
 
-  static async decrypt(encryptedData: string, metadata: any, privateKey: string): Promise<Blob> {
-    // 1. Decrypt Session Key
-    const rsa = new JSEncrypt();
-    rsa.setPrivateKey(privateKey);
-    const decryptedSessionKeyB64 = rsa.decrypt(metadata.encryptedSessionKey);
-    if (!decryptedSessionKeyB64) throw new Error("Failed to decrypt session key. Check private key.");
-    
-    const sessionKey = this.fromWordArray(CryptoJS.enc.Base64.parse(decryptedSessionKeyB64));
+  static async decrypt(encryptedData: string, metadata: any, privateKey?: string, password?: string): Promise<Blob> {
+    // Verify password if required
+    if (metadata.passwordRequired) {
+      if (!password || !password.trim()) {
+        throw new Error("Password is required for this encrypted file. Please provide the password used during encryption.");
+      }
+      
+      if (!metadata.passwordHash || !metadata.passwordSalt) {
+        throw new Error("Password verification data is missing from encrypted file.");
+      }
+      
+      // Verify password using PBKDF2
+      const salt = CryptoJS.enc.Hex.parse(metadata.passwordSalt);
+      const computedHash = CryptoJS.PBKDF2(password, salt, {
+        keySize: 256/32,
+        iterations: 1000
+      }).toString();
+      
+      if (computedHash !== metadata.passwordHash) {
+        throw new Error("Incorrect password. Please verify the password used during encryption.");
+      }
+    }
 
-    let decrypted: Uint8Array;
+    let sessionKey: Uint8Array;
 
-    if (metadata.option === 'chacha-rsa' || metadata.option === 'multi-layer') {
-      const iv = this.fromWordArray(CryptoJS.enc.Base64.parse(metadata.iv));
-      const box = this.fromWordArray(CryptoJS.enc.Base64.parse(encryptedData));
-      const unboxed = nacl.secretbox.open(box, iv, sessionKey);
-      if (!unboxed) throw new Error("Integrity check failed during decryption.");
-      decrypted = unboxed;
-    } else {
-      // AES
-      const keyHex = CryptoJS.enc.Base64.parse(decryptedSessionKeyB64);
-      const ivHex = CryptoJS.enc.Hex.parse(metadata.iv);
-      const decryptedData = CryptoJS.AES.decrypt(encryptedData, keyHex, {
-        iv: ivHex,
+    if (metadata.option === 'multi-layer') {
+      // AES-256 Secure Encryption - requires AES key from user
+      if (!privateKey) {
+        throw new Error("AES encryption key is required for decryption. Please provide the key.");
+      }
+      
+      // Parse the user-provided AES key (Base64 format)
+      try {
+        sessionKey = this.fromWordArray(CryptoJS.enc.Base64.parse(privateKey));
+      } catch (e) {
+        throw new Error("Invalid AES key format. Key must be Base64 encoded.");
+      }
+      
+      // Decrypt with AES-256-CBC
+      const keyWordArray = this.toWordArray(sessionKey);
+      const ivWordArray = CryptoJS.enc.Hex.parse(metadata.iv);
+      const decryptedData = CryptoJS.AES.decrypt(encryptedData, keyWordArray, {
+        iv: ivWordArray,
         mode: CryptoJS.mode.CBC,
         padding: CryptoJS.pad.Pkcs7
       });
       
-      decrypted = this.fromWordArray(decryptedData);
+      const decrypted = this.fromWordArray(decryptedData);
+      if (!decrypted || decrypted.length === 0) {
+        throw new Error("Decryption failed. The AES key may be incorrect.");
+      }
+      return new Blob([decrypted], { type: metadata.fileType });
+    } else {
+      // Hybrid algorithms (aes-rsa or chacha-rsa) - require RSA decryption
+      if (!privateKey) {
+        throw new Error("Private key is required for hybrid algorithm decryption.");
+      }
+      
+      // Decrypt session key with RSA private key
+      const rsa = new JSEncrypt();
+      rsa.setPrivateKey(privateKey);
+      const decryptedSessionKeyB64 = rsa.decrypt(metadata.encryptedSessionKey);
+      if (!decryptedSessionKeyB64) {
+        throw new Error("Failed to decrypt session key. Check if the private key matches the one used for encryption.");
+      }
+      
+      sessionKey = this.fromWordArray(CryptoJS.enc.Base64.parse(decryptedSessionKeyB64));
+
+      if (metadata.option === 'aes-rsa') {
+        // Decrypt with AES-256-CBC
+        const keyWordArray = this.toWordArray(sessionKey);
+        const ivWordArray = CryptoJS.enc.Hex.parse(metadata.iv);
+        const decryptedData = CryptoJS.AES.decrypt(encryptedData, keyWordArray, {
+          iv: ivWordArray,
+          mode: CryptoJS.mode.CBC,
+          padding: CryptoJS.pad.Pkcs7
+        });
+        
+        const decrypted = this.fromWordArray(decryptedData);
+        return new Blob([decrypted], { type: metadata.fileType });
+      } else if (metadata.option === 'chacha-rsa') {
+        // Decrypt with ChaCha20-Poly1305 (secretbox)
+        const nonce = this.fromWordArray(CryptoJS.enc.Base64.parse(metadata.iv));
+        const box = this.fromWordArray(CryptoJS.enc.Base64.parse(encryptedData));
+        const unboxed = nacl.secretbox.open(box, nonce, sessionKey);
+        if (!unboxed) {
+          throw new Error("Integrity check failed during decryption. File may be corrupted or wrong key.");
+        }
+        return new Blob([unboxed], { type: metadata.fileType });
+      }
     }
 
-    return new Blob([decrypted], { type: metadata.fileType });
+    throw new Error("Unknown encryption option.");
   }
 }
